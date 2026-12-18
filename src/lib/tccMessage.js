@@ -102,9 +102,9 @@ function normalizeToHb(devices) {
   devices.hb = [];
   // Flatten structure
   if (Array.isArray(devices.LocationInfo)) {
-    devices.LocationInfo.forEach((LocationInfo, i) => {
+    devices.LocationInfo.forEach((LocationInfo) => {
       if (Array.isArray(LocationInfo.Thermostats.ThermostatInfo)) {
-        LocationInfo.Thermostats.ThermostatInfo.forEach((item, i) => {
+        LocationInfo.Thermostats.ThermostatInfo.forEach((item) => {
           // debug("normalizeToHb", item.ThermostatID);
           devices.hb[item.ThermostatID.toString()] = toHb(item);
         });
@@ -115,7 +115,7 @@ function normalizeToHb(devices) {
     });
   } else {
     if (Array.isArray(devices.LocationInfo.Thermostats.ThermostatInfo)) {
-      devices.LocationInfo.Thermostats.ThermostatInfo.forEach((item, i) => {
+      devices.LocationInfo.Thermostats.ThermostatInfo.forEach((item) => {
         // debug("normalizeToHb", item.ThermostatID);
         devices.hb[item.ThermostatID.toString()] = toHb(item);
       });

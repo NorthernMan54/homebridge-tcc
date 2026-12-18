@@ -50,7 +50,7 @@ module.exports = {
   tcc: tcc
 };
 
-function tcc(options, callback) {
+function tcc(options) {
   if (options.debug) {
     debug.enabled = true;
   }
@@ -85,7 +85,7 @@ tcc.prototype.pollThermostat = function() {
     } catch (err) {
       // console.error("pollThermostat Error:", err.message);
       // debug("pollThermostat", err);
-      throw new Error(err);
+      throw new Error(err, { cause: err });
     }
   });
 };
@@ -108,7 +108,7 @@ tcc.prototype.ChangeThermostat = function(desiredState) {
     } catch (err) {
       console.error("ChangeThermostat Error:", err);
       this.sessionID = null;
-      throw new Error(err);
+      throw new Error(err, { cause: err });
     }
   });
 };

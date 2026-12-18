@@ -67,7 +67,7 @@ class tccPlatform {
 
         // does user want outside sensors created? if so, only create 1 set
         if (createOutsideSensors && !outsideSensorsCreated) {
-          const outsideAccessory = new TccSensorsAccessory(this, devices.hb[zone], this.sensors);
+          const outsideAccessory = new TccSensorsAccessory(this, devices.hb[zone]);
           updateStatus(outsideAccessory, devices.hb[zone]);
           outsideSensorsCreated = true;
         } else if (!createOutsideSensors) {
@@ -446,7 +446,7 @@ class TccAccessory {
 }
 
 class TccSensorsAccessory {
-  constructor(that, device, sensors) {
+  constructor(that, device) {
     this.log = that.log;
     //this.log("Adding TCC Sensors Device");
     this.name = "Outside Sensors";
@@ -598,17 +598,6 @@ function getAccessoryByName(accessoryName) {
   myAccessories.forEach(function (accessory) {
     // debug("getAccessoryByName zone", accessory.name, name);
     if (accessory.context.name === accessoryName) {
-      value = accessory;
-    }
-  });
-  return value;
-}
-
-function getAccessoryByThermostatID(ThermostatID) {
-  var value;
-  myAccessories.forEach(function (accessory) {
-    // debug("getAccessoryByName zone", accessory.name, name);
-    if (accessory.context.ThermostatID === ThermostatID) {
       value = accessory;
     }
   });
