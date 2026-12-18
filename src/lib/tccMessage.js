@@ -151,8 +151,13 @@ function toHb(thermostat) {
   return response;
 }
 
+// True when a value was actually supplied; 0 is a real value.
+function isSet(value) {
+  return value !== undefined && value !== null && value !== '' && !Number.isNaN(value);
+}
+
 function toCelcius(value, thermostat) {
-  if (value) {
+  if (isSet(value)) {
     return (thermostat.UI.DisplayedUnits === "C" ? parseFloat(value) : parseFloat((value - 32) * 5 / 9).toFixed(1));
   } else {
     return null;
@@ -274,51 +279,40 @@ function systemSwitch(desiredState, thermostat) {
 }
 
 function heatSetpoint(desiredState, thermostat) {
-  // debug("desiredState.heatSetpoint", desiredState, thermostat);
-  // HeatingThresholdTemperature
+  // Start from the thermostat's current value; only replace it with a value that was supplied
   var response = thermostat.device.UI.HeatSetpoint;
-  if (desiredState.TargetTemperature || desiredState.HeatingThresholdTemperature) {
-    switch (thermostat.device.UI.SystemSwitchPosition) {
-      case 0: // TCC Emergency Heat
-      case 1: // TCC Heat
-        response = toThermostat(desiredState.TargetTemperature, thermostat);
-        break;
-      case 2: // TCC Off
-        break;
-      case 3: // TCC Cool
-        break;
-      case 4: // TCC Auto heat
-      case 5: // TCC Auto cool
-        response = toThermostat(desiredState.HeatingThresholdTemperature, thermostat);
-        break;
-    }
+  var wanted;
+  switch (thermostat.device.UI.SystemSwitchPosition) {
+    case 0: // TCC Emergency Heat
+    case 1: // TCC Heat
+      wanted = desiredState.TargetTemperature;
+      break;
+    case 4: // TCC Auto heat
+    case 5: // TCC Auto cool
+      wanted = desiredState.HeatingThresholdTemperature;
+      break;
   }
-  // debug("desiredState.heatSetpoint", desiredState, response);
+  if (isSet(wanted)) {
+    response = toThermostat(wanted, thermostat);
+  }
   return response;
 }
 
 function coolSetpoint(desiredState, thermostat) {
-  // console.log("desiredState.coolSetpoint", desiredState);
-  // CoolingThresholdTemperature
+  // Start from the thermostat's current value; only replace it with a value that was supplied
   var response = thermostat.device.UI.CoolSetpoint;
-  // debug("coolSetpoint", getThermostat(desiredState.ThermostatID).UI, response);
-  if (desiredState.TargetTemperature || desiredState.CoolingThresholdTemperature) {
-    switch (thermostat.device.UI.SystemSwitchPosition) {
-      case 1: // TCC Heat
-      case 2: // TCC Off
-        break;
-      case 3: // TCC Cool
-        if (desiredState.TargetTemperature) {
-          response = toThermostat(desiredState.TargetTemperature, thermostat);
-        } else if (desiredState.CoolingThresholdTemperature) {
-          response = toThermostat(desiredState.CoolingThresholdTemperature, thermostat);
-        }
-        break;
-      case 4: // TCC Auto heat
-      case 5: // TCC Auto cool
-        response = toThermostat(desiredState.CoolingThresholdTemperature, thermostat);
-        break;
-    }
+  var wanted;
+  switch (thermostat.device.UI.SystemSwitchPosition) {
+    case 3: // TCC Cool
+      wanted = isSet(desiredState.TargetTemperature) ? desiredState.TargetTemperature : desiredState.CoolingThresholdTemperature;
+      break;
+    case 4: // TCC Auto heat
+    case 5: // TCC Auto cool
+      wanted = desiredState.CoolingThresholdTemperature;
+      break;
+  }
+  if (isSet(wanted)) {
+    response = toThermostat(wanted, thermostat);
   }
   return response;
 }
