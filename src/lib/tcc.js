@@ -20,18 +20,28 @@ const xmlBuilder = new XMLBuilder({
   suppressEmptyNode: true,
   format: false
 });
-// p-queue is ESM only; require() of ESM needs Node >= 22.12 (see package.json engines)
-const {
-  default: PQueue
-} = require('p-queue');
-const queue = new PQueue({
-  concurrency: 1
-});
-
+// p-queue is ESM only, so it has to be loaded with import(); one shared queue serialises all requests
+let queuePromise;
 let count = 0;
-queue.on('active', () => {
-  debug(`Queue: Working on item #${++count}.  Size: ${queue.size}  Pending: ${queue.pending}`);
-});
+
+function getQueue() {
+  if (!queuePromise) {
+    queuePromise = import('p-queue').then(({ default: PQueue }) => {
+      const queue = new PQueue({
+        concurrency: 1
+      });
+      queue.addEventListener('active', () => {
+        debug(`Queue: Working on item #${++count}.  Size: ${queue.size}  Pending: ${queue.pending}`);
+      });
+      return queue;
+    });
+  }
+  return queuePromise;
+}
+
+async function enqueue(task) {
+  return (await getQueue()).add(task);
+}
 // var thermostats = {};
 
 const DEFAULT_URL = 'https://TCCNA.resideo.com/ws/MobileV2.asmx';
@@ -70,7 +80,7 @@ function tcc(options) {
 // Public interface to login and read all thermostats
 
 tcc.prototype.pollThermostat = function() {
-  return queue.add(async () => {
+  return enqueue(async () => {
     try {
       if (!this.sessionID) {
         this.sessionID = await this._login();
@@ -94,7 +104,7 @@ tcc.prototype.pollThermostat = function() {
 
 tcc.prototype.ChangeThermostat = function(desiredState) {
   // debug("ChangeThermostat()", desiredState);
-  return queue.add(async () => {
+  return enqueue(async () => {
     try {
       if (!this.sessionID) {
         this.sessionID = await this._login();

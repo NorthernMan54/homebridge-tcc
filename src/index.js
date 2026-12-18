@@ -3,8 +3,6 @@
 
 var debug = require('debug')('tcc');
 const moment = require('moment');
-// homebridge-lib is ESM only since v7; require() of ESM needs Node >= 22.12
-const { EveHomeKitTypes } = require('homebridge-lib/EveHomeKitTypes');
 
 const FirmwareRevision = require('../package.json').version
 
@@ -27,7 +25,6 @@ module.exports = function (homebridge) {
   Service = homebridge.hap.Service;
   Characteristic = homebridge.hap.Characteristic;
   UUIDGen = homebridge.hap.uuid;
-  CustomCharacteristics = new EveHomeKitTypes(homebridge).Characteristics;
   FakeGatoHistoryService = require('fakegato-history')(homebridge);
   homebridge.registerPlatform(PLUGIN_NAME, PLATFORM_NAME, tccPlatform);
 };
@@ -42,6 +39,7 @@ class tccPlatform {
     this.log = log;
     this.sensors = config['sensors'];
     this.storage = config['storage'] || "fs";
+    this.url = config['url']; // undocumented, overrides the TCC endpoint (used by tests)
 
     // Enable config based DEBUG logging enable
     this.debug = config['debug'] || false;
@@ -52,8 +50,18 @@ class tccPlatform {
     api.on('didFinishLaunching', this.didFinishLaunching);
   }
 
-  didFinishLaunching = () => {
+  didFinishLaunching = async () => {
     this.log("didFinishLaunching");
+
+    // homebridge-lib is ESM only, so it has to be loaded with import()
+    try {
+      const { EveHomeKitTypes } = await import('homebridge-lib/EveHomeKitTypes');
+      CustomCharacteristics = new EveHomeKitTypes(this.api).Characteristics;
+    } catch (err) {
+      this.log("Critical Error - unable to load homebridge-lib, no devices created.");
+      this.log.error(err);
+      return;
+    }
 
     thermostats = new Tcc(this);
     thermostats.pollThermostat().then((devices) => {
