@@ -3,7 +3,8 @@
 
 var debug = require('debug')('tcc');
 const moment = require('moment');
-var homebridgeLib = require('homebridge-lib');
+// homebridge-lib is ESM only since v7; require() of ESM needs Node >= 22.12
+const { EveHomeKitTypes } = require('homebridge-lib/EveHomeKitTypes');
 
 const FirmwareRevision = require('../package.json').version
 
@@ -26,7 +27,7 @@ module.exports = function (homebridge) {
   Service = homebridge.hap.Service;
   Characteristic = homebridge.hap.Characteristic;
   UUIDGen = homebridge.hap.uuid;
-  CustomCharacteristics = new homebridgeLib.EveHomeKitTypes(homebridge).Characteristics;
+  CustomCharacteristics = new EveHomeKitTypes(homebridge).Characteristics;
   FakeGatoHistoryService = require('fakegato-history')(homebridge);
   homebridge.registerPlatform(PLUGIN_NAME, PLATFORM_NAME, tccPlatform);
 };

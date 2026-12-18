@@ -20,6 +20,7 @@ const xmlBuilder = new XMLBuilder({
   suppressEmptyNode: true,
   format: false
 });
+// p-queue is ESM only; require() of ESM needs Node >= 22.12 (see package.json engines)
 const {
   default: PQueue
 } = require('p-queue');
@@ -33,7 +34,7 @@ queue.on('active', () => {
 });
 // var thermostats = {};
 
-const URL = 'https://TCCNA.resideo.com/ws/MobileV2.asmx';
+const DEFAULT_URL = 'https://TCCNA.resideo.com/ws/MobileV2.asmx';
 
 var HEADER = {
   'user-agent': 'TCCStageC/1092 CFNetwork/1125.2 Darwin/19.4.0',
@@ -57,6 +58,8 @@ function tcc(options, callback) {
   this._username = options.username;
   this._password = options.password;
   this._refresh = options.refresh;
+  // Endpoint can be overridden by the constructor option `url` (used by tests); default is Honeywell
+  this.url = options.url || DEFAULT_URL;
   this.sessionID = null;
   this.timeout = 10000; // SOAP request timeout
   this.usePermanentHolds = options.usePermanentHolds;
@@ -126,7 +129,7 @@ tcc.prototype._UpdateThermostat = function(desiredState, withRetry) {
         var {
           response
         } = await soapRequest({
-          url: URL,
+          url: this.url,
           headers: HEADER,
           xml: message,
           timeout: this.timeout,
@@ -178,7 +181,7 @@ tcc.prototype._login = function() {
         var {
           response
         } = await soapRequest({
-          url: URL,
+          url: this.url,
           headers: HEADER,
           xml: message,
           timeout: this.timeout,
@@ -217,7 +220,7 @@ tcc.prototype._GetCommTaskState = function(CommTaskID) {
         var {
           response
         } = await soapRequest({
-          url: URL,
+          url: this.url,
           headers: HEADER,
           xml: message,
           timeout: this.timeout,
@@ -258,7 +261,7 @@ tcc.prototype._GetThermostat = function(ThermostatID) {
         var {
           response
         } = await soapRequest({
-          url: URL,
+          url: this.url,
           headers: HEADER,
           xml: message,
           timeout: this.timeout,
@@ -304,7 +307,7 @@ tcc.prototype._GetLocationListData = function(withRetry) {
         var {
           response
         } = await soapRequest({
-          url: URL,
+          url: this.url,
           headers: HEADER,
           xml: message,
           timeout: this.timeout,
