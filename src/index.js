@@ -3,7 +3,6 @@
 
 var debug = require('debug')('tcc');
 const moment = require('moment');
-var homebridgeLib = require('homebridge-lib');
 
 const FirmwareRevision = require('../package.json').version
 
@@ -26,7 +25,6 @@ module.exports = function (homebridge) {
   Service = homebridge.hap.Service;
   Characteristic = homebridge.hap.Characteristic;
   UUIDGen = homebridge.hap.uuid;
-  CustomCharacteristics = new homebridgeLib.EveHomeKitTypes(homebridge).Characteristics;
   FakeGatoHistoryService = require('fakegato-history')(homebridge);
   homebridge.registerPlatform(PLUGIN_NAME, PLATFORM_NAME, tccPlatform);
 };
@@ -41,6 +39,7 @@ class tccPlatform {
     this.log = log;
     this.sensors = config['sensors'];
     this.storage = config['storage'] || "fs";
+    this.url = config['url']; // undocumented, overrides the TCC endpoint (used by tests)
 
     // Enable config based DEBUG logging enable
     this.debug = config['debug'] || false;
@@ -51,8 +50,18 @@ class tccPlatform {
     api.on('didFinishLaunching', this.didFinishLaunching);
   }
 
-  didFinishLaunching = () => {
+  didFinishLaunching = async () => {
     this.log("didFinishLaunching");
+
+    // homebridge-lib is ESM only, so it has to be loaded with import()
+    try {
+      const { EveHomeKitTypes } = await import('homebridge-lib/EveHomeKitTypes');
+      CustomCharacteristics = new EveHomeKitTypes(this.api).Characteristics;
+    } catch (err) {
+      this.log("Critical Error - unable to load homebridge-lib, no devices created.");
+      this.log.error(err);
+      return;
+    }
 
     thermostats = new Tcc(this);
     thermostats.pollThermostat().then((devices) => {
@@ -66,7 +75,7 @@ class tccPlatform {
 
         // does user want outside sensors created? if so, only create 1 set
         if (createOutsideSensors && !outsideSensorsCreated) {
-          const outsideAccessory = new TccSensorsAccessory(this, devices.hb[zone], this.sensors);
+          const outsideAccessory = new TccSensorsAccessory(this, devices.hb[zone]);
           updateStatus(outsideAccessory, devices.hb[zone]);
           outsideSensorsCreated = true;
         } else if (!createOutsideSensors) {
@@ -445,7 +454,7 @@ class TccAccessory {
 }
 
 class TccSensorsAccessory {
-  constructor(that, device, sensors) {
+  constructor(that, device) {
     this.log = that.log;
     //this.log("Adding TCC Sensors Device");
     this.name = "Outside Sensors";
@@ -597,17 +606,6 @@ function getAccessoryByName(accessoryName) {
   myAccessories.forEach(function (accessory) {
     // debug("getAccessoryByName zone", accessory.name, name);
     if (accessory.context.name === accessoryName) {
-      value = accessory;
-    }
-  });
-  return value;
-}
-
-function getAccessoryByThermostatID(ThermostatID) {
-  var value;
-  myAccessories.forEach(function (accessory) {
-    // debug("getAccessoryByName zone", accessory.name, name);
-    if (accessory.context.ThermostatID === ThermostatID) {
       value = accessory;
     }
   });

@@ -63,6 +63,8 @@ jobs:
           chmod a+x gh-md-toc
 
       - name: Create Table of Contents
+        env:
+          GH_TOC_TOKEN: ${{ secrets.GITHUB_TOKEN }} # gh-md-toc calls the GitHub API, which limits calls without a token
         run: |
           npm run-script document --if-present
           rm gh-md-toc
@@ -86,11 +88,9 @@ jobs:
     needs: [get_tags, create_documentation]
     name: Publish Release Version
     if: ${{ needs.get_tags.outputs.BRANCH_NAME == 'main' }}
-    uses: homebridge/.github/.github/workflows/npm-publish.yml@latest
+    uses: homebridge/.github/.github/workflows/npm-publish-oidc.yml@latest
     with:
       install_cmd: npm ci 
-    secrets:
-      npm_auth_token: ${{ secrets.NPM_TOKEN }}
 
   publish_test_release:
     permissions:
@@ -98,15 +98,13 @@ jobs:
     needs: [get_tags, create_documentation]
     name: Publish Test Version - ${{ needs.get_tags.outputs.BRANCH_NAME }}
     if: ${{ needs.get_tags.outputs.BRANCH_NAME != 'main' }}
-    uses: homebridge/.github/.github/workflows/npm-publish.yml@latest
+    uses: homebridge/.github/.github/workflows/npm-publish-oidc.yml@latest
     with:
       tag: ${{ needs.get_tags.outputs.TARGET_IMAGE_TAG }}
       dynamically_adjust_version: true
       npm_version_command: pre
       pre_id: ${{ needs.get_tags.outputs.TARGET_IMAGE_TAG }}
       install_cmd: npm ci 
-    secrets:
-      npm_auth_token: ${{ secrets.NPM_TOKEN }}
 
   publish_github_release:
     needs: [publish_prod_release]

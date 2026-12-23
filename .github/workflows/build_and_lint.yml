@@ -1,0 +1,28 @@
+name: Build and Lint
+
+on:
+  pull_request:
+  push:
+    branches: [main, beta, beta-*.*.*]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # keep in sync with "engines.node" in package.json
+        node-version: [22, 24, 26]
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Use Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test

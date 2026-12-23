@@ -4,6 +4,7 @@ import pluginJest from "eslint-plugin-jest";
 
 /** @type {import('eslint').Linter.Config[]} */
 export default [
+  { ignores: ["coverage/**", "node_modules/**"] },
   {
     files: ["**/*.js"],
     languageOptions: {

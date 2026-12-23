@@ -335,4 +335,102 @@ describe('tccMessage helpers', () => {
       fileCoverage.b[branchId] = fileCoverage.b[branchId].map(() => 1);
     });
   });
+
+  describe('zero values and partial setpoint changes', () => {
+    test('toHb keeps 0 temperatures and humidity as real values', () => {
+      const t = baseThermostat();
+      t.UI.OutdoorTemp = 0;
+      t.UI.DispTemperature = 0;
+      t.UI.OutdoorHumidity = 0;
+      t.UI.IndoorHumidity = 0;
+      t.UI.HeatSetpoint = 0;
+      const hb = tccMessage.toHb(t);
+      expect(hb.OutsideTemperature).toBe(0);
+      expect(hb.CurrentTemperature).toBe(0);
+      expect(hb.HeatingThresholdTemperature).toBe(0);
+      expect(hb.OutsideHumidity).toBe(0);
+      expect(hb.InsideHumidity).toBe(0);
+    });
+
+    test('toCelcius converts 32F to 0.0 and still returns null for missing values', () => {
+      const t = baseThermostat();
+      t.UI.DisplayedUnits = 'F';
+      expect(parseFloat(tccMessage.toCelcius(32, t))).toBe(0);
+      expect(parseFloat(tccMessage.toCelcius('32', t))).toBe(0);
+      expect(tccMessage.toCelcius(undefined, t)).toBeNull();
+      expect(tccMessage.toCelcius(null, t)).toBeNull();
+    });
+
+    describe.each(['C', 'F'])('single-setpoint changes in %s', (units) => {
+      const mk = (pos) => {
+        const t = baseThermostat();
+        t.device.UI.SystemSwitchPosition = pos;
+        t.device.UI.DisplayedUnits = units;
+        if (units === 'F') {
+          t.device.UI.HeatSetpoint = 68;
+          t.device.UI.CoolSetpoint = 77;
+        }
+        return t;
+      };
+      const cur = (t) => ({ heat: t.device.UI.HeatSetpoint, cool: t.device.UI.CoolSetpoint });
+      const conv = (v) => (units === 'C' ? v : String(Math.round(v * 9 / 5 + 32)));
+      const noNaN = (v) => { expect(v).toBeDefined(); expect(String(v)).not.toMatch(/NaN/); };
+
+      test('only TargetTemperature in auto mode keeps both setpoints', () => {
+        const t = mk(4);
+        const c = cur(t);
+        const d = { ThermostatID: 123, TargetTemperature: 22 };
+        noNaN(tccMessage.heatSetpoint(d, t));
+        noNaN(tccMessage.coolSetpoint(d, t));
+        expect(tccMessage.heatSetpoint(d, t)).toBe(c.heat);
+        expect(tccMessage.coolSetpoint(d, t)).toBe(c.cool);
+      });
+
+      test('HeatingThreshold plus TargetTemperature in auto mode keeps cool setpoint', () => {
+        const t = mk(5);
+        const c = cur(t);
+        const d = { ThermostatID: 123, HeatingThresholdTemperature: 19, TargetTemperature: 19 };
+        expect(tccMessage.heatSetpoint(d, t)).toBe(conv(19));
+        noNaN(tccMessage.coolSetpoint(d, t));
+        expect(tccMessage.coolSetpoint(d, t)).toBe(c.cool);
+      });
+
+      test('only HeatingThresholdTemperature in heat mode keeps heat setpoint', () => {
+        const t = mk(1);
+        const d = { ThermostatID: 123, HeatingThresholdTemperature: 19 };
+        noNaN(tccMessage.heatSetpoint(d, t));
+        expect(tccMessage.heatSetpoint(d, t)).toBe(cur(t).heat);
+      });
+
+      test('only TargetTemperature in heat mode keeps cool setpoint', () => {
+        const t = mk(1);
+        const c = cur(t);
+        const d = { ThermostatID: 123, TargetTemperature: 22 };
+        expect(tccMessage.heatSetpoint(d, t)).toBe(conv(22));
+        expect(tccMessage.coolSetpoint(d, t)).toBe(c.cool);
+      });
+
+      test('full message has no NaN or undefined for a partial change', () => {
+        const t = mk(4);
+        const m = tccMessage.ChangeThermostatMessage('s', { ThermostatID: 123, TargetTemperature: 22 }, t, false).ChangeThermostatUI;
+        noNaN(m.heatSetpoint);
+        noNaN(m.coolSetpoint);
+        expect(m.coolSetpoint).toBe(cur(t).cool);
+      });
+    });
+
+    test('a 0 degree target is applied, and F conversion gives no NaN', () => {
+      const t = baseThermostat();
+      t.device.UI.SystemSwitchPosition = 1;
+      expect(tccMessage.heatSetpoint({ TargetTemperature: 0 }, t)).toBe(0);
+      t.device.UI.DisplayedUnits = 'F';
+      t.device.UI.HeatSetpoint = 68;
+      t.device.UI.CoolSetpoint = 77;
+      expect(tccMessage.heatSetpoint({ TargetTemperature: 0 }, t)).toBe('32');
+      t.device.UI.SystemSwitchPosition = 4;
+      const msg = tccMessage.ChangeThermostatMessage('s', { ThermostatID: 123, HeatingThresholdTemperature: 20 }, t, false).ChangeThermostatUI;
+      expect(msg.heatSetpoint).toBe('68');
+      expect(msg.coolSetpoint).toBe(77);
+    });
+  });
 });
