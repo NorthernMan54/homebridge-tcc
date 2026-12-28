@@ -11,25 +11,21 @@
         "type": "string",
         "title": "Name",
         "default": "Thermostat",
-        "required": true,
         "description": "Can be anything you want, this is only used in the homebridge logs and is not the thermostat name."
       },
       "username": {
         "title": "Username",
         "type": "string",
-        "required": true,
         "description": "Your Honeywell E-mail."
       },
       "password": {
         "title": "Password",
         "type": "string",
-        "required": true,
         "description": "Your Honeywell password."
       },
       "usePermanentHolds": {
         "title": "Use Permanent Holds",
         "type": "boolean",
-        "required": false,
         "description": "If set to true, temperature changes will be set as permanent holds, rather than temporary holds. This will allow you to use HomeKit automations to completely replace your thermostat's schedule. If set to false, the temperature changes will expire after a certain period of time and resume your normal schedule. By default, this is off."
       },
       "sensors": {
@@ -37,7 +33,6 @@
         "type": "string",
         "description": "Create temperature and humidity HomeKit sensors that are useful for automations, defaults to none.",
         "default": "none",
-        "required": true,
         "oneOf": [
           {
             "title": "None (default)",
@@ -72,7 +67,6 @@
       "storage": {
         "title": "Storage",
         "type": "string",
-        "required": true,
         "description": "Storage of chart graphing data for history graphing, either fs or googleDrive, defaults to fs.",
         "default": "fs",
         "oneOf": [
@@ -89,10 +83,10 @@
       "debug": {
         "title": "Debug Logging",
         "type": "boolean",
-        "required": false,
         "description": "Enable DEBUG logging for homebridge-tcc"
       }
-    }
+    },
+    "required": ["name", "username", "password"]
   },
   "layout": [
     {

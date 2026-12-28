@@ -1,11 +1,12 @@
 {
   "name": "homebridge-tcc",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Honeywell Total Connect Comfort support for Homebridge: https://github.com/nfarina/homebridge",
   "license": "ISC",
   "main": "src/index.js",
   "keywords": [
     "homebridge-plugin",
+    "supports-hap",
     "tcc",
     "honeywell",
     "thermostat"
@@ -21,6 +22,7 @@
     "type": "git",
     "url": "git+https://github.com/NorthernMan54/homebridge-tcc.git"
   },
+  "homepage": "https://github.com/NorthernMan54/homebridge-tcc#readme",
   "bugs": {
     "url": "https://github.com/NorthernMan54/homebridge-tcc/issues"
   },
