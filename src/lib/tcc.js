@@ -39,6 +39,26 @@ function getQueue() {
   return queuePromise;
 }
 
+// Errors from axios carry the whole request, including the login details or session ID, and end up in the log.
+// Pass on only what is needed to understand the failure.
+async function sendRequest(options) {
+  try {
+    return await soapRequest(options);
+  } catch (err) {
+    const clean = new Error(err.message);
+    clean.name = err.name;
+    if (err.code) {
+      clean.code = err.code;
+    }
+    throw clean;
+  }
+}
+
+// Hide the login details and session ID in a SOAP message before it is logged
+function redact(message) {
+  return message.replace(/<(sessionID|username|password)>[^<]*</gi, '<$1>[hidden]<');
+}
+
 async function enqueue(task) {
   return (await getQueue()).add(task);
 }
@@ -135,10 +155,10 @@ tcc.prototype._UpdateThermostat = function(desiredState, withRetry) {
         }
         HEADER.soapAction = 'http://services.alarmnet.com/Services/MobileV2/ChangeThermostatUI';
         var message = '<?xml version="1.0" encoding="utf-8"?>' + xmlBuilder.build(tccMessage.soapMessage(tccMessage.ChangeThermostatMessage(this.sessionID, desiredState, this.thermostats.hb[desiredState.ThermostatID], this.usePermanentHolds)));
-        debug("_UpdateThermostat: SOAP Message", message, this.sessionID, desiredState, this.thermostats.hb[desiredState.ThermostatID], this.usePermanentHolds);
+        debug("_UpdateThermostat: SOAP Message", redact(message), desiredState, this.thermostats.hb[desiredState.ThermostatID], this.usePermanentHolds);
         var {
           response
-        } = await soapRequest({
+        } = await sendRequest({
           url: this.url,
           headers: HEADER,
           xml: message,
@@ -149,11 +169,11 @@ tcc.prototype._UpdateThermostat = function(desiredState, withRetry) {
           var ChangeThermostat = xmlParser.parse(response.body)["soap:Envelope"]["soap:Body"].ChangeThermostatUIResponse.ChangeThermostatUIResult;
           // debug("_UpdateThermostat", ChangeThermostat);
           if (ChangeThermostat.Result === "Success") {
-            debug("Success: _UpdateThermostat %s", ChangeThermostat, message);
+            debug("Success: _UpdateThermostat %s", ChangeThermostat, redact(message));
             resolve(ChangeThermostat.CommTaskID);
           } else {
             this.sessionID = null;
-            debug("ERROR: _UpdateThermostat %s", ChangeThermostat.Result, message);
+            debug("ERROR: _UpdateThermostat %s", ChangeThermostat.Result, redact(message));
             if (withRetry) {
               try {
                 const CommTaskID = await this._UpdateThermostat(desiredState, false);
@@ -167,12 +187,12 @@ tcc.prototype._UpdateThermostat = function(desiredState, withRetry) {
             }
           }
         } else {
-          debug("ERROR: _UpdateThermostat %s", response, message);
+          debug("ERROR: _UpdateThermostat Response Status Code", response.statusCode, redact(message));
           reject(new Error("ERROR: _UpdateThermostat (!200)", ChangeThermostat.Result));
         }
       } catch (err) {
         // console.error("_UpdateThermostat Error:", err);
-        debug("_UpdateThermostat message", xmlBuilder.build(tccMessage.soapMessage(tccMessage.ChangeThermostatMessage(this.sessionID, desiredState, this.thermostats.hb[desiredState.ThermostatID], this.usePermanentHolds))));
+        debug("_UpdateThermostat Error:", err.message);
         reject(err);
         this.sessionID = null;
       }
@@ -190,7 +210,7 @@ tcc.prototype._login = function() {
         var message = '<?xml version="1.0" encoding="utf-8"?>' + xmlBuilder.build(tccMessage.soapMessage(tccMessage.AuthenticateUserLoginMessage(this._username, this._password)));
         var {
           response
-        } = await soapRequest({
+        } = await sendRequest({
           url: this.url,
           headers: HEADER,
           xml: message,
@@ -229,7 +249,7 @@ tcc.prototype._GetCommTaskState = function(CommTaskID) {
         // debug("_GetCommTaskState", message);
         var {
           response
-        } = await soapRequest({
+        } = await sendRequest({
           url: this.url,
           headers: HEADER,
           xml: message,
@@ -243,11 +263,11 @@ tcc.prototype._GetCommTaskState = function(CommTaskID) {
             debug("GetCommTaskState Success %s", GetCommTaskStateResponse.GetCommTaskStateResult);
             resolve();
           } else {
-            debug("ERROR: GetCommTaskState Failed %s", GetCommTaskStateResponse.GetCommTaskStateResult, message);
+            debug("ERROR: GetCommTaskState Failed %s", GetCommTaskStateResponse.GetCommTaskStateResult, redact(message));
             reject(new Error("ERROR: GetCommTaskState Failed" + GetCommTaskStateResponse.GetCommTaskStateResult.Result));
           }
         } else {
-          debug("ERROR: GetCommTaskState Response Status Code", response.statusCode, message);
+          debug("ERROR: GetCommTaskState Response Status Code", response.statusCode, redact(message));
           reject(new Error("ERROR: GetCommTaskState Response Status Code", response.statusCode));
         }
       } catch (err) {
@@ -270,7 +290,7 @@ tcc.prototype._GetThermostat = function(ThermostatID) {
         // debug("_GetThermostat", message);
         var {
           response
-        } = await soapRequest({
+        } = await sendRequest({
           url: this.url,
           headers: HEADER,
           xml: message,
@@ -287,11 +307,11 @@ tcc.prototype._GetThermostat = function(ThermostatID) {
             // debug("_GetThermostat Temp %s Switch %s", toHb(GetThermostatResult.Thermostat).TargetTemperature, toHb(GetThermostatResult.Thermostat).TargetHeatingCoolingState);
             resolve(tccMessage.toHb(GetThermostatResult.Thermostat));
           } else {
-            debug("ERROR: GetThermostat Failed %s", GetThermostatResult.Result, message);
+            debug("ERROR: GetThermostat Failed %s", GetThermostatResult.Result, redact(message));
             reject(new Error("ERROR: GetThermostat Failed" + GetThermostatResult.Result));
           }
         } else {
-          debug("ERROR: GetThermostat Response Status Code", response.statusCode, message);
+          debug("ERROR: GetThermostat Response Status Code", response.statusCode, redact(message));
           reject(new Error("ERROR: GetThermostat Response Status Code", response.statusCode));
         }
       } catch (err) {
@@ -316,7 +336,7 @@ tcc.prototype._GetLocationListData = function(withRetry) {
         // debug("SOAP Message", parser.toXml(soapMessage(GetLocations)));
         var {
           response
-        } = await soapRequest({
+        } = await sendRequest({
           url: this.url,
           headers: HEADER,
           xml: message,
