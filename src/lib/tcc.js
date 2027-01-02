@@ -129,8 +129,10 @@ tcc.prototype.ChangeThermostat = function(desiredState) {
       if (!this.sessionID) {
         this.sessionID = await this._login();
         debug("TCC - Login Succeeded");
-        this.thermostats = await this._GetLocationListData(true);
       }
+      // A change also sends the current mode and setpoints. Read them first, as they can have been changed
+      // on the thermostat since the last poll.
+      this.thermostats = await this._GetLocationListData(true);
       var CommTaskID = await this._UpdateThermostat(desiredState, true);
       await this._GetCommTaskState(CommTaskID);
       var thermostat = await this._GetThermostat(desiredState.ThermostatID);

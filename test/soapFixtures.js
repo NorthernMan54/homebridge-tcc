@@ -12,7 +12,7 @@ function envelope(body) {
   });
 }
 
-function thermostatInfo(overrides = {}) {
+function thermostatInfo(overrides = {}, status = 'Off') {
   const ui = Object.assign({
     DisplayedUnits: 'C',
     DispTemperature: 21,
@@ -37,7 +37,7 @@ function thermostatInfo(overrides = {}) {
     ThermostatID: 123,
     UserDefinedDeviceName: 'Living Room',
     ModelTypeName: 'T6',
-    EquipmentStatus: 'Off',
+    EquipmentStatus: status,
     UI: ui
   };
 }
@@ -46,11 +46,11 @@ const login = () => envelope({
   AuthenticateUserLoginResponse: { AuthenticateUserLoginResult: { Result: 'Success', SessionID: 'session-1' } }
 });
 
-const locations = (ui) => envelope({
+const locations = (ui, status) => envelope({
   GetLocationsResponse: {
     GetLocationsResult: {
       Result: 'Success',
-      Locations: { LocationInfo: { LocationID: 1, Thermostats: { ThermostatInfo: thermostatInfo(ui) } } }
+      Locations: { LocationInfo: { LocationID: 1, Thermostats: { ThermostatInfo: thermostatInfo(ui, status) } } }
     }
   }
 });
@@ -63,8 +63,8 @@ const commTaskState = () => envelope({
   GetCommTaskStateResponse: { GetCommTaskStateResult: { Result: 'Success' } }
 });
 
-const thermostat = (ui) => envelope({
-  GetThermostatResponse: { GetThermostatResult: { Result: 'Success', Thermostat: thermostatInfo(ui) } }
+const thermostat = (ui, status) => envelope({
+  GetThermostatResponse: { GetThermostatResult: { Result: 'Success', Thermostat: thermostatInfo(ui, status) } }
 });
 
 module.exports = { login, locations, changeResult, commTaskState, thermostat };

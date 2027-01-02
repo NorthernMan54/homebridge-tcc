@@ -168,8 +168,9 @@ function toThermostat(value, thermostat) {
   return (thermostat.device.UI.DisplayedUnits === "C" ? value : ((value * 9 / 5) + 32).toFixed(0));
 }
 
+// null when the status is not known, so that it is not shown as "Off"
 function currentState(thermostat) {
-  var state = 0;
+  var state = null;
   switch (thermostat.EquipmentStatus) {
     case "Off":
       state = 0;
@@ -181,7 +182,7 @@ function currentState(thermostat) {
       state = 2;
       break;
   }
-  return parseFloat(state);
+  return state;
 }
 
 function stateValidValues(thermostat) {
@@ -201,6 +202,7 @@ function stateValidValues(thermostat) {
   return response;
 }
 
+// null when the mode is not known, so that it is not shown as "Off"
 function targetState(thermostat) {
   // TCC to HomeKit
   var state;
@@ -213,6 +215,7 @@ function targetState(thermostat) {
       state = 1;
       break;
     case 3: // Cool
+    case 7: // Drying (MHK1)
       state = 2;
       break;
     case 4: // Auto heat
@@ -220,10 +223,10 @@ function targetState(thermostat) {
       state = 3;
       break;
     default:
-      state = 0;
+      state = null;
   }
 
-  return parseFloat(state);
+  return state;
 }
 
 function targetTemperature(thermostat) {
@@ -239,6 +242,7 @@ function targetTemperature(thermostat) {
       break;
     case 3: // Cool
     case 5: // Auto cool
+    case 7: // Drying (MHK1)
       targetTemperature = thermostat.UI.CoolSetpoint;
       break;
     default:
@@ -304,6 +308,7 @@ function coolSetpoint(desiredState, thermostat) {
   var wanted;
   switch (thermostat.device.UI.SystemSwitchPosition) {
     case 3: // TCC Cool
+    case 7: // TCC Drying
       wanted = isSet(desiredState.TargetTemperature) ? desiredState.TargetTemperature : desiredState.CoolingThresholdTemperature;
       break;
     case 4: // TCC Auto heat

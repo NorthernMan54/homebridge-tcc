@@ -162,7 +162,7 @@ describe('tccMessage helpers', () => {
     limited.EquipmentStatus = 'Unknown';
     const limitedHb = tccMessage.toHb(limited);
     expect(limitedHb.TargetHeatingCoolingStateValidValues).toEqual([0]);
-    expect(limitedHb.CurrentHeatingCoolingState).toBe(0);
+    expect(limitedHb.CurrentHeatingCoolingState).toBeNull();
 
     const noneAllowed = baseThermostat();
     noneAllowed.UI.CanSetSwitchOff = false;
@@ -185,7 +185,23 @@ describe('tccMessage helpers', () => {
     expect(tccMessage.toHb(clones[1]).TargetTemperature).toBe(20);
     expect(tccMessage.toHb(clones[2]).TargetTemperature).toBe(25);
     expect(tccMessage.toHb(clones[3]).TargetTemperature).toBe(25);
-    expect(tccMessage.toHb(clones[4]).TargetTemperature).toBe(19);
+    expect(tccMessage.toHb(clones[4]).TargetTemperature).toBe(25);
+  });
+
+  test('mode 7 (Drying) is Cool, and an unknown mode is not Off', () => {
+    const t = baseThermostat();
+    t.UI.SystemSwitchPosition = 7;
+    expect(tccMessage.toHb(t).TargetHeatingCoolingState).toBe(2);
+    t.device = { UI: t.UI };
+    const msg = tccMessage.ChangeThermostatMessage('s', { ThermostatID: 1, TargetTemperature: 23 }, t, false).ChangeThermostatUI;
+    expect(msg.systemSwitch).toBe(7);
+    expect(msg.coolSetpoint).toBe(23);
+
+    t.UI.SystemSwitchPosition = 9;
+    t.UI.DispTemperature = 19;
+    const hb = tccMessage.toHb(t);
+    expect(hb.TargetHeatingCoolingState).toBeNull();
+    expect(hb.TargetTemperature).toBe(19);
   });
 
   test('systemSwitch, heatSetpoint, and coolSetpoint cover all branches', () => {

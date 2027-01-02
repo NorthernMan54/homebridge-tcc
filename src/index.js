@@ -194,6 +194,23 @@ function pollDevices() {
   });
 }
 
+// Values from Honeywell that the plugin does not know, each one is logged once
+const unknownValues = new Set();
+
+// Show "No Response" for a state that is not known, showing it as "Off" would be wrong
+function updateState(accessory, characteristic, state, field, value) {
+  if (state !== null) {
+    characteristic.updateValue(state);
+    return;
+  }
+  const message = `Unknown ${field} "${value}"`;
+  if (!unknownValues.has(message)) {
+    unknownValues.add(message);
+    accessory.log(`${message} for ${accessory.displayName}, please report this at https://github.com/NorthernMan54/homebridge-tcc/issues`);
+  }
+  characteristic.updateValue(new Error(message));
+}
+
 function updateStatus(accessory, device) {
   accessory.getService(Service.AccessoryInformation).getCharacteristic(Characteristic.Name)
     .updateValue(device.Name);
@@ -251,10 +268,10 @@ function updateStatus(accessory, device) {
       .updateValue(device.TargetTemperature);
     service.getCharacteristic(Characteristic.CurrentTemperature)
       .updateValue(device.CurrentTemperature);
-    service.getCharacteristic(Characteristic.CurrentHeatingCoolingState)
-      .updateValue(device.CurrentHeatingCoolingState);
-    service.getCharacteristic(Characteristic.TargetHeatingCoolingState)
-      .updateValue(device.TargetHeatingCoolingState);
+    updateState(accessory, service.getCharacteristic(Characteristic.CurrentHeatingCoolingState),
+      device.CurrentHeatingCoolingState, "EquipmentStatus", device.device.EquipmentStatus);
+    updateState(accessory, service.getCharacteristic(Characteristic.TargetHeatingCoolingState),
+      device.TargetHeatingCoolingState, "SystemSwitchPosition", device.device.UI.SystemSwitchPosition);
     if (device.device.UI.CanSetSwitchAuto) {
       service.getCharacteristic(Characteristic.CoolingThresholdTemperature)
         .updateValue(device.CoolingThresholdTemperature);
@@ -269,7 +286,7 @@ function updateStatus(accessory, device) {
         time: moment().unix(),
         currentTemp: device.CurrentTemperature,
         setTemp: device.TargetTemperature,
-        valvePosition: device.CurrentHeatingCoolingState
+        valvePosition: device.CurrentHeatingCoolingState ?? 0
       });
       accessory.context.logEventCounter = 0;
     }
@@ -639,21 +656,20 @@ class ChangeThermostat {
       if (!this.timeout) {
         this.timeout = setTimeout(() => {
           // debug("put start");
-          thermostats.ChangeThermostat(this.desiredState).then((thermostat) => {
-            for (const d of this.deferrals) {
+          // Take this batch out before sending it, so a change that arrives while it is sent gets its own request
+          const { desiredState, deferrals } = this;
+          this.desiredState = {};
+          this.deferrals = [];
+          this.timeout = null;
+          thermostats.ChangeThermostat(desiredState).then((thermostat) => {
+            for (const d of deferrals) {
               d.resolve(thermostat);
             }
-            this.desiredState = {};
-            this.deferrals = [];
-            this.timeout = null;
             // debug("put complete", thermostat);
           }).catch((error) => {
-            for (const d of this.deferrals) {
+            for (const d of deferrals) {
               d.reject(error);
             }
-            this.desiredState = {};
-            this.deferrals = [];
-            this.timeout = null;
             // debug("put error", error);
           });
         }, this.waitTimeUpdate);

@@ -69,12 +69,20 @@ describe('tcc over HTTP', () => {
     await t.pollThermostat();
     const result = await t.ChangeThermostat({ ThermostatID: 123, TargetTemperature: 22 });
     expect(result.Name).toBe('Living Room');
-    expect(requests.map((r) => r.action)).toEqual(['AuthenticateUserLogin', 'GetLocations', 'ChangeThermostatUI', 'GetCommTaskState', 'GetThermostat']);
+    expect(requests.map((r) => r.action)).toEqual(['AuthenticateUserLogin', 'GetLocations', 'GetLocations', 'ChangeThermostatUI', 'GetCommTaskState', 'GetThermostat']);
     const body = changeBody();
     expect(body.sessionID).toBe('session-1');
     expect(body.heatSetpoint).toBe(22);
     expect(body.coolSetpoint).toBe(25);
     expect(requests.find((r) => r.action === 'ChangeThermostatUI').body).not.toMatch(/NaN|undefined/);
+  });
+
+  test('changing only the temperature keeps a mode that was set on the wall after the last poll', async () => {
+    const t = makeTcc();
+    await t.pollThermostat();
+    ui = { SystemSwitchPosition: 2 };
+    await t.ChangeThermostat({ ThermostatID: 123, TargetTemperature: 22 });
+    expect(changeBody().systemSwitch).toBe(2);
   });
 
   test('changing only the heating threshold in auto mode never sends NaN (Fahrenheit)', async () => {
@@ -138,7 +146,7 @@ describe('secrets stay out of the log', () => {
     const t = offlineTcc({ debug: true });
     t.sessionID = 'secret-session';
     t.thermostats = { hb: { 123: { ThermostatID: 123, device: { UI: { SystemSwitchPosition: 1 } } } } };
-    const err = await t.ChangeThermostat({ ThermostatID: 123, TargetTemperature: 22 }).catch((e) => e);
+    const err = await t._UpdateThermostat({ ThermostatID: 123, TargetTemperature: 22 }, true).catch((e) => e);
     expect(err).toBeInstanceOf(Error);
     expect(err.message).toContain('ECONNREFUSED');
     expect(written).toContain('[hidden]');
