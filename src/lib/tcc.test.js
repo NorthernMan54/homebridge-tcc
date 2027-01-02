@@ -1,5 +1,7 @@
 // Exercises the real request path (easy-soap-request -> axios) against a local HTTP server
 const http = require('http');
+const process = require('process');
+const util = require('util');
 const { XMLParser } = require('fast-xml-parser');
 const { tcc } = require('./tcc.js');
 const fixtures = require('../../test/soapFixtures.js');
@@ -96,5 +98,50 @@ describe('tcc over HTTP', () => {
     const body = changeBody();
     expect(body.heatSetpoint).toBe(20);
     expect(body.coolSetpoint).toBe(26);
+  });
+});
+
+describe('secrets stay out of the log', () => {
+  const username = 'secret-user';
+  const password = 'secret-password';
+  let written;
+
+  beforeEach(() => {
+    written = '';
+    const record = (...args) => { written += util.format(...args) + '\n'; };
+    jest.spyOn(console, 'error').mockImplementation(record);
+    jest.spyOn(process.stderr, 'write').mockImplementation((text) => { written += text; return true; });
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  // Nothing listens on this port, so every request fails, as it does without a network
+  const offlineTcc = (options) => new tcc({ username, password, url: 'http://127.0.0.1:1/', ...options });
+
+  test('a failed login does not expose the username or password', async () => {
+    const err = await offlineTcc().pollThermostat().catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toContain('ECONNREFUSED');
+    expect(util.format(err) + written).not.toMatch(/secret-/);
+  });
+
+  test('a failed poll does not expose the session ID', async () => {
+    const t = offlineTcc();
+    t.sessionID = 'secret-session';
+    const err = await t.pollThermostat().catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(written).toContain('GetLocations Error');
+    expect(util.format(err) + written).not.toMatch(/secret-/);
+  });
+
+  test('debug output of a failed change hides the session ID', async () => {
+    const t = offlineTcc({ debug: true });
+    t.sessionID = 'secret-session';
+    t.thermostats = { hb: { 123: { ThermostatID: 123, device: { UI: { SystemSwitchPosition: 1 } } } } };
+    const err = await t.ChangeThermostat({ ThermostatID: 123, TargetTemperature: 22 }).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toContain('ECONNREFUSED');
+    expect(written).toContain('[hidden]');
+    expect(util.format(err) + written).not.toMatch(/secret-/);
   });
 });
